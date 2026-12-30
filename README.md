@@ -15,6 +15,12 @@ Sıradan bir web kamerasıyla çalışan, [opentrack](https://github.com/opentra
 
 Görüntü bilgisayardan çıkmaz; opentrack'e yalnızca altı sayı (konum ve açı) gönderilir.
 
+## İndirme
+
+[Son sürüm](https://github.com/cavitbagci/wh-track/releases/latest) sayfasından `wh-track.exe` dosyasını indirip aç. Kurulum ve Python gerekmez, ama **opentrack kurulu olmalıdır**. Ayarlar `.exe`'nin yanına yazıldığı için onu kendi klasörüne koy.
+
+Dosya imzalı olmadığından Windows ilk açılışta uyarı gösterebilir: *Ek bilgi → Yine de çalıştır*.
+
 ## Gerekenler
 
 - Windows 10/11
