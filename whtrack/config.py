@@ -4,6 +4,7 @@ from pathlib import Path
 
 # The packaged .exe unpacks to a temp folder; settings belong next to the .exe.
 ROOT = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+ICON = Path(getattr(sys, "_MEIPASS", ROOT)) / "assets" / "wh-track.ico"
 PATH = ROOT / "config.toml"
 # Face videos stay out of the project folder, which may sync to a cloud drive.
 RECORDINGS = Path.home() / ".wh-track" / "kayitlar"

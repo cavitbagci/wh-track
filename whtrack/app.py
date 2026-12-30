@@ -4,7 +4,7 @@ import traceback
 
 import cv2
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFormLayout, QHBoxLayout, QLabel,
                                QMessageBox, QPushButton, QSlider, QVBoxLayout, QWidget)
 
@@ -160,6 +160,7 @@ class Window(QWidget):
 
 def main():
     app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon(str(config.ICON)))
     try:
         cfg = config.load()
     except Exception as e:

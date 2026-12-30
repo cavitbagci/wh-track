@@ -1,60 +1,72 @@
+<p align="center"><img src="assets/logo.svg" width="128" alt="wh-track logo"></p>
+
 # wh-track
 
-Sıradan bir web kamerasıyla çalışan, [opentrack](https://github.com/opentrack/opentrack) üzerinden DCS World ve diğer simülatörlere bağlanan kafa takip programı. Loş ışıkta titremeyecek ve yüzü kaybedince görüşü sıçratmayacak şekilde tasarlandı.
+A webcam head tracker that feeds DCS World and other sims through [opentrack](https://github.com/opentrack/opentrack). It is built to stay steady in poor light and to keep the view from jumping when it loses your face.
 
-*Webcam head tracker for opentrack (DCS World and other sims), built to stay steady in poor light.*
+## How it works
 
-## Nasıl çalışır
+`camera → denoising → face detection → head pose → adaptive filter → UDP → opentrack → game`
 
-`kamera → gürültü azaltma → yüz bulma → baş pozu → uyarlanır filtre → UDP → opentrack → oyun`
+- Uses the head pose models that ship with opentrack instead of facial landmarks. The models are not in this repository; they are read from your opentrack installation.
+- Brightens dark frames before looking for a face.
+- The filter measures the noise itself: calm while you hold still, quick when you move.
+- If your face is lost, the view stays where it is and blends back smoothly when you return.
 
-- Yüz noktaları yerine, opentrack ile gelen baş pozu modellerini kullanır. Modeller bu depoda yoktur, kurulu opentrack klasöründen okunur.
-- Karanlık kareleri yüz aramadan önce aydınlatır.
-- Filtre gürültüyü kendisi ölçer: dururken sakin, hareket ederken hızlıdır.
-- Yüz kaybolursa görüş olduğu yerde kalır, geri gelince yumuşakça devam eder.
+The video never leaves your computer. Only six numbers (position and rotation) are sent to opentrack.
 
-Görüntü bilgisayardan çıkmaz; opentrack'e yalnızca altı sayı (konum ve açı) gönderilir.
+## Download
 
-## İndirme
+Get `wh-track.exe` from the [latest release](https://github.com/cavitbagci/wh-track/releases/latest) and run it. There is no installer and Python is not needed, but **opentrack must be installed**. Settings are saved next to the `.exe`, so keep it in a folder of its own.
 
-[Son sürüm](https://github.com/cavitbagci/wh-track/releases/latest) sayfasından `wh-track.exe` dosyasını indirip aç. Kurulum ve Python gerekmez, ama **opentrack kurulu olmalıdır**. Ayarlar `.exe`'nin yanına yazıldığı için onu kendi klasörüne koy.
+The file is not code-signed, so Windows may show a warning the first time: *More info → Run anyway*.
 
-Dosya imzalı olmadığından Windows ilk açılışta uyarı gösterebilir: *Ek bilgi → Yine de çalıştır*.
-
-## Gerekenler
+## Requirements
 
 - Windows 10/11
-- opentrack 2026.1.0 (`C:\Program Files (x86)\opentrack`; başka yerdeyse `config.toml` içindeki `model_dir` değiştirilir)
-- 640x480 görüntü veren bir kamera (PS3 Eye ile denendi)
-- Derlemek için [uv](https://docs.astral.sh/uv/)
+- opentrack 2026.1.0 in `C:\Program Files (x86)\opentrack` (if it is elsewhere, change `model_dir` in `config.toml`)
+- A camera that delivers 640x480 (tested with a PS3 Eye)
 
-## Derleme
+## Usage
+
+1. Open `wh-track.exe` and check that a green box follows your face.
+2. In opentrack, choose **UDP over network** (port 4242) as the input and press Start.
+3. Look straight ahead and press opentrack's center key.
+
+The interface is in Turkish:
+
+| Control | Meaning |
+|---|---|
+| Durdur / Başlat | Stop / Start |
+| Ortala | Center |
+| Test kaydı (40 sn) | Record a 40-second test clip |
+| Önizleme | Preview |
+| Dururken yumuşatma | Smoothing at rest: raise it if the view trembles |
+| Harekette tepki | Response in motion: raise it if the view lags behind |
+
+Settings are written to `config.toml` when you close the window.
+
+To generate a ready-made opentrack profile: `python make_profile.py wh-track.ini`
+
+## Building
+
+Requires [uv](https://docs.astral.sh/uv/).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-`wh-track.exe` proje klasöründe oluşur.
+This creates `wh-track.exe` in the project folder.
 
-## Kullanım
-
-1. `wh-track.exe` dosyasını aç, yüzünün çevresinde yeşil kutuyu gör.
-2. opentrack'te giriş olarak **UDP over network** (port 4242) seç ve başlat.
-3. Düz bakarken opentrack'in ortalama tuşuna bas.
-
-Titriyorsa "Dururken yumuşatma", geriden geliyorsa "Harekette tepki" artırılır. Ayarlar kapanışta `config.toml` dosyasına yazılır.
-
-Hazır bir opentrack profili üretmek için: `python make_profile.py wh-track.ini`
-
-## Test ve ölçüm
+## Tests and benchmarks
 
 ```powershell
 python -m pytest
-python bench.py <kayıt.avi>
+python bench.py <recording.avi>
 ```
 
-Testler bilgisayarda çizilmiş, açısı bilinen bir kafa kullanır. "Test kaydı" düğmesi 40 saniyelik videoyu `%USERPROFILE%\.wh-track\kayitlar` klasörüne kaydeder.
+The tests use a computer-drawn head with known angles. Test clips are saved to `%USERPROFILE%\.wh-track\kayitlar` and stay on your computer.
 
-## Teşekkür
+## Credits
 
-Baş pozu modelleri ve eksen kuralları opentrack'in NeuralNet takipçisine aittir.
+The head pose models and axis conventions come from opentrack's NeuralNet tracker.
