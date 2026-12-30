@@ -1,0 +1,6 @@
+__pycache__/
+kayitlar/
+*.avi
+*.npy
+config.toml
+wh-track.exe
