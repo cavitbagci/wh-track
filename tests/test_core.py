@@ -1,5 +1,6 @@
 import struct
 
+import cv2
 import numpy as np
 import pytest
 
@@ -140,6 +141,21 @@ def test_denoiser_reduces_noise_and_follows_motion():
     moved[200:300, 200:300] = 80
     out = d(np.clip(moved + rng.normal(0, 6, base.shape), 0, 255).astype(np.uint8))
     assert out[220:280, 220:280].mean() > 70
+
+
+def test_denoiser_handles_blobby_sensor_noise():
+    # Demosaicing spreads noise over neighbours; it must not pass for motion.
+    rng = np.random.default_rng(0)
+    d = Denoiser(0.7)
+
+    def frame(img):
+        noise = cv2.GaussianBlur(rng.normal(0, 25, img.shape).astype(np.float32), (0, 0), 0.8)
+        return np.clip(img + noise, 0, 255).astype(np.uint8)
+    base = np.full((480, 640), 60, np.float32)
+    raw = frame(base).std()
+    for _ in range(60):
+        out = d(frame(base))
+    assert out.std() < 0.6 * raw
 
 
 def test_config_round_trip(tmp_path):

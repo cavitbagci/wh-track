@@ -15,6 +15,7 @@ class Denoiser:
         self.min_noise = min_noise
         self.avg = None
         self.noise = 0.0
+        self.blob_noise = 0.0
 
     def __call__(self, gray):
         if self.strength <= 0:
@@ -33,13 +34,34 @@ class Denoiser:
         if self.noise < self.min_noise:
             self.avg, self.cur = cur, self.avg
             return gray
-        # A 7x7 mean of pure noise has sigma noise/7: well above that is motion.
+        # Real sensors blur their noise into blobs (demosaicing), so what is left
+        # after averaging 7x7 pixels has to be measured, not derived. Clearly
+        # more than that is motion.
         cv2.blur(diff, (7, 7), dst=gain)
         cv2.absdiff(gain, 0.0, dst=gain)
-        cv2.addWeighted(gain, 7.0 / (3.0 * self.noise), gain, 0.0, -0.5, dst=gain)
+        blob = 1.48 * float(np.median(gain[::8, ::8]))
+        self.blob_noise = blob if self.blob_noise == 0 else self.blob_noise + 0.1 * (blob - self.blob_noise)
+        cv2.addWeighted(gain, 1.0 / (3.0 * max(self.blob_noise, 0.1)), gain, 0.0, -0.5, dst=gain)
         cv2.max(gain, 1.0 - self.strength, dst=gain)
         cv2.min(gain, 1.0, dst=gain)
         cv2.multiply(diff, gain, dst=diff)
         cv2.add(self.avg, diff, dst=self.avg)
         # A new array: the preview reads the previous one on another thread.
         return cv2.convertScaleAbs(self.avg)
+
+
+class PreviewCleaner:
+    """Makes the preview pleasant to look at. Tracking never sees this image."""
+
+    def __init__(self):
+        self.denoise = Denoiser(0.85)
+
+    def __call__(self, gray, size=(480, 360)):
+        img = self.denoise(cv2.resize(gray, size, interpolation=cv2.INTER_AREA))
+        gain = min(max(120 / max(float(img[::8, ::8].mean()), 1.0), 1.0), 6.0)
+        # Noise that survived averaging, as bright as it will appear on screen.
+        visible = gain * self.denoise.noise
+        if visible > 6:
+            img = cv2.medianBlur(img, 5)
+            img = cv2.bilateralFilter(img, 7, min(3.0 * self.denoise.noise, 40.0), 3)
+        return cv2.convertScaleAbs(img, alpha=gain)

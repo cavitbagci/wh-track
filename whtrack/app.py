@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QFormLayout, QHBoxLayout
 
 from . import config
 from .engine import Engine, keep_responsive
+from .enhance import PreviewCleaner
 from .state import TRACKING
 
 # (seconds, instruction, segment name used by bench.py)
@@ -25,6 +26,7 @@ class Window(QWidget):
     def __init__(self, cfg):
         super().__init__()
         self.cfg, self.engine, self.rec_start = cfg, None, None
+        self.clean = PreviewCleaner()
         self.setWindowTitle("wh-track - opentrack için kafa takibi")
         self.view = QLabel("Durduruldu", alignment=Qt.AlignCenter)
         self.view.setFixedSize(480, 360)
@@ -139,10 +141,11 @@ class Window(QWidget):
         if not self.preview.isChecked():
             self.view.setText("Önizleme kapalı")
             return
-        gain = min(max(120 / max(float(img[::8, ::8].mean()), 1), 1), 6)   # display only
-        rgb = cv2.cvtColor(cv2.convertScaleAbs(img, alpha=gain), cv2.COLOR_GRAY2RGB)
+        clean = self.clean(img)
+        rgb = cv2.cvtColor(clean, cv2.COLOR_GRAY2RGB)
         if r.box:
-            x0, y0, x1, y1 = map(int, r.box)
+            k = clean.shape[1] / img.shape[1]
+            x0, y0, x1, y1 = (int(v * k) for v in r.box)
             cv2.rectangle(rgb, (x0, y0), (x1, y1), (60, 220, 90), 2)
         rgb = cv2.flip(rgb, 1).copy()
         h, w = rgb.shape[:2]
