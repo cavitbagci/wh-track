@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from whtrack import config, rot
-from whtrack.enhance import Denoiser, GrayMixer
+from whtrack.enhance import Denoiser, GrayMixer, PreviewCleaner
 from whtrack.filter import PoseFilter
 from whtrack.output import pack
 from whtrack.pose import Pose, face_to_world, focal_lengths, to_opentrack
@@ -156,6 +156,24 @@ def test_denoiser_handles_blobby_sensor_noise():
     for _ in range(60):
         out = d(frame(base))
     assert out.std() < 0.6 * raw
+
+
+def test_preview_is_clean_and_shows_only_the_current_frame():
+    rng, clean = np.random.default_rng(0), PreviewCleaner()
+
+    def frame(x):
+        img = np.full((480, 640), 12, np.float32)
+        img[120:360, x:x + 160] = 45
+        n = cv2.GaussianBlur(rng.normal(0, 18, img.shape).astype(np.float32), (0, 0), 0.7)
+        return np.clip(img + n, 0, 255).astype(np.uint8)
+    for _ in range(10):
+        clean(frame(60))
+    last = frame(400)
+    out = clean(last)
+    assert np.array_equal(out, PreviewCleaner()(last))      # nothing left of earlier frames
+    face, grain = out[110:250, 320:400], cv2.resize(last, (480, 360), interpolation=cv2.INTER_AREA)
+    assert face.mean() > 2 * out[110:250, 60:140].mean()
+    assert face.std() / face.mean() < 0.5 * grain[110:250, 320:400].std() / grain[110:250, 320:400].mean()
 
 
 def test_still_zone_stops_wander_without_sticking():

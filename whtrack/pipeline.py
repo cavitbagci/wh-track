@@ -89,8 +89,8 @@ class Pipeline:
 
     def process(self, gray, t):
         self.n += 1
+        self.image = gray           # for the preview: averaged frames smear when moving
         gray = self.denoise(gray)
-        self.image = gray
         face, sigma = self._measure(gray)
         h, w = gray.shape
         meas = face_to_world(face, w, h, self.cfg["fov"]) if face else None

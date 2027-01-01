@@ -51,20 +51,28 @@ class Denoiser:
 
 
 class PreviewCleaner:
-    """Makes the preview pleasant to look at. Tracking never sees this image."""
+    """Makes the preview pleasant to look at. Tracking never sees this image.
 
-    def __init__(self):
-        self.denoise = Denoiser(0.85)
-
+    Works within a single frame: averaging over time, as the tracker does, shows
+    old positions of a moving face on top of the new one.
+    """
     def __call__(self, gray, size=(480, 360)):
-        img = self.denoise(cv2.resize(gray, size, interpolation=cv2.INTER_AREA))
+        img = cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
         gain = min(max(120 / max(float(img[::8, ::8].mean()), 1.0), 1.0), 6.0)
-        # Noise that survived averaging, as bright as it will appear on screen.
-        visible = gain * self.denoise.noise
-        if visible > 6:
-            img = cv2.medianBlur(img, 5)
-            img = cv2.bilateralFilter(img, 7, min(3.0 * self.denoise.noise, 40.0), 3)
+        # What a small blur removes is mostly noise, nearly everywhere.
+        noise = 1.48 * float(np.median(cv2.absdiff(img, cv2.blur(img, (5, 5)))))
+        if gain * noise > 6:        # visible at the brightness it is shown with
+            img = self._smooth(self._smooth(img.astype(np.float32), 5, 1.5 * noise), 5, 0.4 * noise)
         return cv2.convertScaleAbs(img, alpha=gain)
+
+    @staticmethod
+    def _smooth(img, size, noise):
+        """Guided filter: flat areas are averaged, edges well above the noise stay."""
+        k = (size, size)
+        mean = cv2.blur(img, k)
+        var = cv2.blur(img * img, k) - mean * mean
+        a = np.maximum(var - noise * noise, 0) / np.maximum(var, 1e-3)
+        return cv2.blur(a, k) * img + cv2.blur(mean - a * mean, k)
 
 
 class GrayMixer:
