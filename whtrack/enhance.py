@@ -65,3 +65,46 @@ class PreviewCleaner:
             img = cv2.medianBlur(img, 5)
             img = cv2.bilateralFilter(img, 7, min(3.0 * self.denoise.noise, 40.0), 3)
         return cv2.convertScaleAbs(img, alpha=gain)
+
+
+class GrayMixer:
+    """Colour to grey with the weights that give the best signal to noise.
+
+    White balance amplifies some channels more than others, in dim warm light
+    above all blue, so the usual 11/59/30 mix is far from the cleanest one.
+    """
+    EVERY = 10              # frames between measurements
+    STANDARD = np.array([0.114, 0.587, 0.299])
+
+    def __init__(self):
+        self.weights = self.STANDARD.copy()     # blue, green, red
+        self.n = 0
+        self.prev = None
+
+    def __call__(self, frame):
+        if frame.ndim == 2:
+            return frame
+        phase = self.n % self.EVERY
+        self.n += 1
+        if phase == 0:
+            self.prev = frame[::6, ::6].reshape(-1, 3).astype(np.float32)
+        elif phase == 1 and self.prev is not None:
+            self._measure(frame[::6, ::6].reshape(-1, 3).astype(np.float32))
+        return cv2.transform(frame, self.weights.reshape(1, 3))
+
+    def _measure(self, cur):
+        if cur.shape != self.prev.shape:
+            return
+        diff, level = cur - self.prev, 0.5 * (cur + self.prev)
+        # Only pixels that did not move, were not clipped and have some light.
+        size = np.abs(diff).sum(1)
+        ok = (size <= 3.0 * np.median(size) + 1.0) & (level.min(1) > 3) & (level.max(1) < 250)
+        if ok.sum() < 500:
+            return
+        cov = np.cov(diff[ok].T) + np.eye(3)    # +1: rounding noise keeps it well behaved
+        best = np.clip(np.linalg.solve(cov, level[ok].mean(0)), 0.0, None)
+        if not np.isfinite(best).all() or best.sum() <= 0:
+            return
+        best = np.clip(best / best.sum(), 0.05, 0.85)
+        # Slowly, so that the changing mix does not look like motion.
+        self.weights += 0.1 * (best / best.sum() - self.weights)

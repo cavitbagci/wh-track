@@ -21,6 +21,7 @@ SPEC = {
     "denoise": (0.7, "Loş ışıkta gürültü azaltma, 0 = kapalı, en çok 0.9"),
     "smoothing": (65, "0-100, dururken yumuşatma"),
     "response": (80, "0-100, hareket ederken tepki"),
+    "lock": (50, "0-100, dururken görüşü kilitleme, 0 = kapalı"),
     "ip": ("127.0.0.1", "opentrack adresi"),
     "port": (4242, "opentrack 'UDP over network' portu"),
 }

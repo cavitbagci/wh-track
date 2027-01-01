@@ -3,12 +3,15 @@ import time
 
 import cv2
 
+from .enhance import GrayMixer
+
 
 class Camera:
     """Reads on its own thread and only ever hands out the newest frame."""
 
     def __init__(self, index=0, fps=60):
         self.index, self.fps = index, fps
+        self.mix = GrayMixer()
         self.cond = threading.Condition()
         self.frame = None
         self.stamp = 0.0
@@ -41,7 +44,7 @@ class Camera:
                 now = time.perf_counter()
                 if ok:
                     last = now
-                    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
+                    gray = self.mix(frame)
                     with self.cond:
                         self.frame, self.stamp = gray, now
                         self.seq += 1

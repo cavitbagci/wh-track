@@ -43,7 +43,8 @@ class Window(QWidget):
             row.addWidget(w)
         self.sliders = {}
         form = QFormLayout()
-        for key, label in (("smoothing", "Dururken yumuşatma"), ("response", "Harekette tepki")):
+        for key, label in (("smoothing", "Dururken yumuşatma"), ("response", "Harekette tepki"),
+                           ("lock", "Dururken kilit")):
             s = QSlider(Qt.Horizontal, minimum=0, maximum=100, value=int(cfg[key]))
             s.valueChanged.connect(self.on_slider)
             self.sliders[key] = s
@@ -84,7 +85,7 @@ class Window(QWidget):
         for key, s in self.sliders.items():
             self.cfg[key] = s.value()
         if self.engine:
-            self.engine.set_smoothing(self.cfg["smoothing"], self.cfg["response"])
+            self.engine.set_smoothing(self.cfg["smoothing"], self.cfg["response"], self.cfg["lock"])
 
     def on_record(self):
         if self.engine and self.rec_start is None:

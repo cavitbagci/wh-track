@@ -9,8 +9,9 @@ A webcam head tracker that feeds DCS World and other sims through [opentrack](ht
 `camera → denoising → face detection → head pose → adaptive filter → UDP → opentrack → game`
 
 - Uses the head pose models that ship with opentrack instead of facial landmarks. The models are not in this repository; they are read from your opentrack installation.
+- Mixes the colour channels by how noisy each one is, instead of using a fixed greyscale.
 - Brightens dark frames before looking for a face.
-- The filter measures the noise itself: calm while you hold still, quick when you move.
+- The filter measures the noise itself: calm while you hold still, quick when you move. A still head locks the view completely.
 - If your face is lost, the view stays where it is and blends back smoothly when you return.
 
 The video never leaves your computer. Only six numbers (position and rotation) are sent to opentrack.
@@ -43,6 +44,7 @@ The interface is in Turkish:
 | Önizleme | Preview |
 | Dururken yumuşatma | Smoothing at rest: raise it if the view trembles |
 | Harekette tepki | Response in motion: raise it if the view lags behind |
+| Dururken kilit | Still lock: raise it if the view wanders while you hold still, lower it if small movements feel sticky (0 = off) |
 
 Settings are written to `config.toml` when you close the window.
 

@@ -43,10 +43,12 @@ class Pipeline:
         self.n = 0
         self.ref_q = None
         self.ref_pos = np.zeros(3)
-        self.set_smoothing(cfg["smoothing"], cfg["response"])
+        self.set_smoothing(cfg["smoothing"], cfg["response"], cfg["lock"])
 
-    def set_smoothing(self, smoothing, response):
-        """Both 0..100. Higher smoothing: calmer at rest. Higher response: less lag."""
+    def set_smoothing(self, smoothing, response, lock):
+        """All 0..100. Higher smoothing: calmer at rest. Higher response: less lag.
+        Higher lock: a larger zone in which a still head does not move the view."""
+        self.filter.lock = lock / 50
         self.filter.min_cutoff = 2.0 * 0.1 ** (smoothing / 100 * 1.2)
         self.filter.pos_min_cutoff = self.filter.min_cutoff
         self.filter.beta = 0.02 * 15 ** (response / 100)

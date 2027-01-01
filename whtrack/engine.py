@@ -92,9 +92,9 @@ class Engine:
         with self.lock:
             self.pipe.recenter()
 
-    def set_smoothing(self, smoothing, response):
+    def set_smoothing(self, smoothing, response, lock):
         with self.lock:
-            self.pipe.set_smoothing(smoothing, response)
+            self.pipe.set_smoothing(smoothing, response, lock)
 
     def start_recording(self, path):
         with self.lock:

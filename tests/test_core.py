@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from whtrack import config, rot
-from whtrack.enhance import Denoiser
+from whtrack.enhance import Denoiser, GrayMixer
 from whtrack.filter import PoseFilter
 from whtrack.output import pack
 from whtrack.pose import Pose, face_to_world, focal_lengths, to_opentrack
@@ -156,6 +156,42 @@ def test_denoiser_handles_blobby_sensor_noise():
     for _ in range(60):
         out = d(frame(base))
     assert out.std() < 0.6 * raw
+
+
+def test_still_zone_stops_wander_without_sticking():
+    rng = np.random.default_rng(0)
+    drift = np.cumsum(rng.normal(0, 0.02, (900, 3)), 0)         # slow wander
+    drift -= np.linspace(0, 1, 900)[:, None] * drift[-1]
+    drift *= 0.25 / drift.std()
+    noisy = [rot.from_rotvec(np.radians(d + rng.normal(0, 0.4, 3))) for d in drift]
+
+    def travel(lock):
+        f = default_filter()
+        f.lock = lock
+        o = np.array([ypr(f(q, Z, DT, 2.2)[0]) for q in noisy])
+        return np.abs(np.diff(o[120:], axis=0)).sum()
+    assert travel(1.0) < 0.5 * travel(0.0)
+
+    f, err = default_filter(), []
+    for i in range(480):                                        # 3 degrees per second
+        target = max(i * DT - 2, 0) * 3
+        err.append(target - abs(ypr(f(yaw_q(target), Z, DT, 2.2)[0])[0]))
+    assert max(err) < 1.5
+
+
+def test_gray_mixer_prefers_the_clean_channel():
+    rng = np.random.default_rng(0)
+    mix = GrayMixer()
+
+    def frame():
+        f = 60 + rng.normal(size=(480, 640, 3)) * [22, 15, 8]
+        return np.clip(f, 0, 255).astype(np.uint8)
+    for _ in range(600):
+        out = mix(frame())
+    blue, green, red = mix.weights
+    assert red > green > blue and np.isclose(mix.weights.sum(), 1)
+    assert out.std() < 0.85 * cv2.cvtColor(frame(), cv2.COLOR_BGR2GRAY).std()
+    assert abs(out.mean() - 60) < 1.5
 
 
 def test_config_round_trip(tmp_path):
