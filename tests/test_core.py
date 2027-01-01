@@ -186,8 +186,9 @@ def test_gray_mixer_prefers_the_clean_channel():
     def frame():
         f = 60 + rng.normal(size=(480, 640, 3)) * [22, 15, 8]
         return np.clip(f, 0, 255).astype(np.uint8)
-    for _ in range(600):
-        out = mix(frame())
+    frames = [frame() for _ in range(11)]       # not a multiple of EVERY: pairs differ
+    for i in range(600):
+        out = mix(frames[i % 11])
     blue, green, red = mix.weights
     assert red > green > blue and np.isclose(mix.weights.sum(), 1)
     assert out.std() < 0.85 * cv2.cvtColor(frame(), cv2.COLOR_BGR2GRAY).std()
